@@ -6,16 +6,18 @@ class Enemy:
     """Expose read-only identity, position, and nonnegative encounter penalty."""
 
     def __init__(self, enemy_id: str, position: Position, encounter_penalty: int) -> None:
-        raise NotImplementedError("TODO Enemy: implement constructor and properties")
+        self.__enemy_id = EnemyDefinition(enemy_id) #composition -> why do you think composition ni?
+        self.__position = position
+        self.__encounter_penalty = encounter_penalty
 
     @property
     def enemy_id(self) -> str:
-        raise NotImplementedError("TODO Enemy.enemy_id")
+        return self.__enemy_id
 
     @property
     def position(self) -> Position:
-        raise NotImplementedError("TODO Enemy.position")
+        return self.__position
 
     @property
     def encounter_penalty(self) -> int:
-        raise NotImplementedError("TODO Enemy.encounter_penalty")
+        return self.__encounter_penalty

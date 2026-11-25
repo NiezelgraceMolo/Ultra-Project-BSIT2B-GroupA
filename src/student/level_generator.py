@@ -6,7 +6,11 @@ class LevelGenerator:
     """Use the supplied TerrainGeneratorContract; do not instantiate a replacement."""
 
     def __init__(self, terrain_generator: TerrainGeneratorContract) -> None:
-        raise NotImplementedError("TODO LevelGenerator: retain injected generator and implement generate_level")
+        self.__terrainContract = terrain_generator
+        
+        @property
+        def terrainContract(self):
+            return self.__terrainContract
 
     def generate_level(self, specification: LevelSpecification, seed: int) -> LevelDefinition:
         # Preserve specification identities and seed; choose valid opposite endpoints.
