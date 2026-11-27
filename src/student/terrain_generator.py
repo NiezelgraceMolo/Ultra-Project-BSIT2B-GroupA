@@ -1,6 +1,7 @@
 """TODO: generate canonical terrain deterministically from specification and seed."""
 from src.api import Terrain, TerrainGenerationSpec, TerrainTopology
 from random import Random
+from itertools import combinations
 """
 why Random and not random, what is the difference?  
 """
@@ -9,8 +10,11 @@ Cell = tuple[int, int]
 DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1))
 """
 what is Cell? 
+-> this is an alias type so that everytime the method declared that it must return a cell, it means it must return a set of unique elements specfically (row, column)
 why you decided to use tuple?
+ -> Because a tuple stores elements that are only unique.
 what does directions means here when terrain only needs you to provide the geometry?
+-> 
 """
 
 
@@ -37,13 +41,13 @@ class TerrainGenerator:
         """
 
         if topology is TerrainTopology.STRAIGHT_PATH:
-            open_cells = self._straight_path(rows, columns, minimum, maximum, rng)
+            openCells = self._straight_path(rows, columns, minimum, maximum, rng)
         elif topology is TerrainTopology.BENT_PATH:
-            open_cells = self._bent_path(rows, columns, minimum, maximum, rng)
+            openCells = self._bent_path(rows, columns, minimum, maximum, rng)
         elif topology is TerrainTopology.BRANCHING_TREE:
-            open_cells = self._branching_tree(rows, columns, minimum, maximum, rng)
+            openCells = self._branching_tree(rows, columns, minimum, maximum, rng)
         elif topology is TerrainTopology.GENERAL:
-            open_cells = self._general(rows, columns, minimum, maximum, rng)
+            openCells = self._general(rows, columns, minimum, maximum, rng)
         else:
             raise ValueError("Terrain topology can't be supported.")
         
@@ -59,39 +63,12 @@ class TerrainGenerator:
         """
         grid = [["#"] * columns for _ in range(rows)]
 
-        for (row, column) in open_cells:
+        for (row, column) in openCells:
             grid[row][column] = "."
 
         terrain_rows = tuple("".join(row) for row in grid)
         return Terrain(terrain_rows)
 
-    """
-    Create a random number generator using seed
-    Read rows, columns, topology, minimum, and maximums
-
-    IF topology is STRAIGHT_PATH
-        open_cells = BUILD_STRAIGHT_PATH(rows, columns, minimum, maximum, rng)
-
-    ELSE IF topology is BENT_PATH
-        open_cells = BUILD_BENT_PATH(rows, columns, minimum, maximum, rng)
-
-    ELSE IF topology is BRANCHING_TREE
-        open_cells = BUILD_BRANCHING_TREE(rows, columns, minimum, maximum, rng)
-
-    ELSE IF topology is CONNECTED_REGION
-        open_cells = BUILD_CONNECTED_REGION(rows, columns, minimum, maximum, rng)
-
-    ELSE
-        Raise an unsupported topology error
-
-    Create a grid filled with "#"
-
-    FOR each (row, column) in open_cells
-        Set grid[row][column] to "."
-
-    Join the tiles in each row into a string
-    Return a Terrain made from the row strings
-    """
 
     @staticmethod
     def _straight_path(rows, columns, minimum, maximum, rng) -> Cell:
@@ -100,19 +77,19 @@ class TerrainGenerator:
         as a reference for carving out an open/walkable cell in the terrain.
         """
         
-        minimum_open = max(minimum, 2)
-        maximum_open = min(maximum, max(rows, columns)) #max(rows, columns) uses the longest dimension. Sa 7 × 8 grid, a horizontal path can have up to 8 tiles or a vertical path can have up to 7 tiles.
+        minimumOpen = max(minimum, 2)
+        maximumOpen = min(maximum, max(rows, columns)) #max(rows, columns) uses the longest dimension. Sa 7 × 8 grid, a horizontal path can have up to 8 tiles or a vertical path can have up to 7 tiles.
 
-        if minimum_open > maximum_open:
+        if minimumOpen > maximumOpen:
             raise ValueError("Minimum open tiles exceed grid capacity.")
 
         #pick a random open cell inclusively
-        open_cell = rng.randint(minimum_open, maximum_open)
+        openCell = rng.randint(minimumOpen, maximumOpen)
 
         orientation = []
-        if columns >= open_cell:
+        if columns >= openCell:
             orientation.append("Horizontal")
-        if rows >= open_cell:
+        if rows >= openCell:
             orientation.append("Vertical")
         """
         This append orientations that are possible in the terrain grid.
@@ -128,134 +105,306 @@ class TerrainGenerator:
         """
         if final_orientation == "Horizontal":
             row = rng.randrange(rows)
-            start = rng.randrange(columns - open_cell + 1) 
-            return {(row, column) for column in range(start, start + open_cell)}
+            start = rng.randrange(columns - openCell + 1) 
+            return {(row, column) for column in range(start, start + openCell)}
         
         column = rng.randrange(columns)
-        start = rng.randrange(rows - open_cell + 1) 
-        return{(row, column) for row in range(start, start + open_cell)}
-
-        
-    """
-    BUILD_STRAIGHT_PATH(rows, columns, minimum, maximum, rng)
-        lowest_count = larger of minimum and 2
-        highest_count = smaller of maximum and the longest grid dimension
-
-        IF lowest_count > highest_count
-            Raise an error because no straight path fits
-
-        Pick a count from lowest_count through highest_count, inclusive
-
-        List the orientations that can fit the count
-            Horizontal fits if columns >= count
-            Vertical fits if rows >= count
-
-        Randomly choose one fitting orientation
-        Randomly choose a starting cell where the entire path fits
-
-        Starting from that cell, add count consecutive cells to a set
-            For horizontal, move one column right each step
-            For vertical, move one row down each step
-
-        Return the set
+        start = rng.randrange(rows - openCell + 1) 
+        return{(row, column) for row in range(start, start + openCell)}
 
 
-        BUILD_BENT_PATH(rows, columns, minimum, maximum, rng)
-            IF rows < 2 OR columns < 2
-                Raise an error because a bend needs both directions
+    @staticmethod
+    def _bent_path(rows, columns, minimum, maximum, rng) -> set[Cell]: 
 
-            lowest_count = larger of minimum and 3
-            highest_count = smaller of maximum and (rows + columns - 1)
+        #validation of the grid dimension
+        if rows < 2 or columns < 2:
+            raise ValueError("Bent path requires at least 2 rows and 2 columns")
 
-            IF lowest_count > highest_count
-                Raise an error because no bent path fits
+        #the minimum open tile for a valid bent path is 3 where for each arm, its 2 
+        minOpenTiles = max(minimum, 3)
+        #the maximum open tiles must not exceed beyond the grid
+        maxOpenTiles = min(maximum, rows + columns - 1)
 
-            Pick a count from lowest_count through highest_count, inclusive
+        if minOpenTiles > maxOpenTiles:
+            raise ValueError("Insufficient grid dimensions.")
 
-            List pairs of horizontal and vertical steps where
-                Each arm takes at least 1 step
-                Horizontal steps <= columns - 1
-                Vertical steps <= rows - 1
-                1 + horizontal steps + vertical steps = count
+        #randomly pick open tile inclusively
+        openCell = rng.randint(minOpenTiles, maxOpenTiles)
 
-            Randomly choose one pair
-            Randomly choose the direction of each arm
-            Randomly choose a corner where both arms fit
-
-            Add the corner to an open-cell set
-            From the corner, add the cells along the horizontal arm
-            From the corner, add the cells along the vertical arm
-
-            Return the set
-
-        BUILD_BRANCHING_TREE(rows, columns, minimum, maximum, rng)
-            lowest_count = larger of minimum and 4
-            highest_count = smaller of maximum and (rows × columns)
-
-            Make a list of possible counts from lowest_count through highest_count
-            Shuffle the counts using rng
-
-            List every starting shape made of one junction and three of its neighbors
-
-            FOR each count in the shuffled list
-                Try the starting shapes in an order shuffled using rng
-
-                FOR each starting shape
-                    result = EXTEND_TREE(starting shape, count, rng)
-
-                    IF result is found
-                        Return result
-
-            Raise an error because no branching tree fits
-
-
-        EXTEND_TREE(open_cells, target_count, rng)
-            IF size of open_cells equals target_count
-                Return a copy of open_cells
-
-            Find all cells that are inside the grid, still closed,
-            and touch exactly one open cell
-
-            Shuffle those candidate cells using rng
-
-            FOR each candidate
-                Add it to open_cells
-                result = EXTEND_TREE(open_cells, target_count, rng)
-
-                IF result is found
-                    Return result
-
-                Remove the candidate from open_cells
-
-            Return failure
-
-        
-            
-        BUILD_CONNECTED_REGION(rows, columns, minimum, maximum, rng)
-            lowest_count = larger of minimum and 1
-            highest_count = smaller of maximum and (rows × columns)
-
-            IF lowest_count > highest_count
-                Raise an error because no connected region fits
-
-            Pick a count from lowest_count through highest_count, inclusive
-            Randomly pick one starting cell
-
-            Put the starting cell in the open-cell set
-            Enqueue the starting cell
-
-            WHILE the queue is not empty AND size of open_cells < count
-                Dequeue the front cell
-                Get its in-bounds neighbors in a fixed order
-                Shuffle those neighbors using rng
-
-                FOR each neighbor
-                    IF neighbor is not in open_cells
-                        Add neighbor to open_cells
-                        Enqueue neighbor
-
-                        IF size of open_cells equals count
-                            Return open_cells
-
-            Return open_cells
+    
+        #validating the arm length
+        minHorizontalArm = max(2, openCell - rows + 1) #
+        maxHorizontalArm = min(columns, openCell - 1) 
         """
+        feasable horizontal length range
+        -> horizontal + Vertical - Bend Point = Open Cells
+        -> the possible longest horizontal length must basically not exceed the grid
+        and the minumum must not be below 2
+        ->for the possible longest row length, it also should not exceed the row and its minmum must not be below 0 
+        """
+
+        horizontalLength = rng.randint(minHorizontalArm, maxHorizontalArm)
+        verticalLength = openCell - horizontalLength + 1 
+
+        #randomly selects where the row and column extends, whether upward or downward and left or right.
+        rowDirection = rng.choice([-1, 1])
+        columnDirection = rng.choice([-1, 1])
+
+        """
+        The valid bend point determines where you can place the bend point without either arm extending outside
+        the grid.
+        """
+        #determine valid bend point row range
+        if rowDirection == 1: #downward
+            minBendRow = 0
+            maxBendRow = rows - verticalLength
+        else: #upward
+            minBendRow = verticalLength - 1
+            minBendRow = rows - 1
+
+        #determine valid bend point column range
+        if columnDirection == 1: #Right
+            minBendColumn = 0
+            maxBendColumn = columns - horizontalLength
+        else: #left
+            minBendColumn = horizontalLength - 1
+            maxBendColumn = columns - 1
+
+        #randomly select the bend point coordinates
+        bendRow = rng.randint(minBendRow, maxBendRow)
+        bendColumn = rng.randint(minBendColumn, maxBendColumn)
+
+        cells = set()
+
+        for cell in range(horizontalLength):
+            row = bendRow
+            column = bendColumn + columnDirection * cell
+
+            cells.add((row, column))
+
+        for cell in range(1, verticalLength): #it starts at one because the bend point is covered in the horizontal arm
+            row = bendRow + rowDirection * cell
+            column = bendColumn
+
+            cells.add((row, column))
+
+        return cells
+
+
+    """
+    Branching tree combines grapgh theory, randomized selection, recursion, and backtracking. 
+    Is considers every orthogonal adjacency between open cells as an edge.
+    """
+
+    @classmethod
+    def _branching_tree(cls, rows, columns, minimum, maximum, rng):
+        """
+        This method coordinate the overall branching tree genreration
+        """
+
+        #the minimum open tile for a valid branching tree must be at least 4
+        minOpenTiles = max(minimum, 4)
+        #the maximum open tiles must not exceed beyond the grid
+        maxOpenTiles = min(maximum, rows * columns)
+
+        if minOpenTiles > maxOpenTiles:
+            raise ValueError("Insufficient grid dimensions.")
+
+        #randomly pick open tile inclusively
+        openCell = rng.randint(minOpenTiles, maxOpenTiles)
+
+        centers = cls._find_centers(rows, columns, rng) #this is a list of center candidates for the branching tree
+
+        #this for loop block iterates through the possible branching centers and their possible initial structures
+        for centerCell in centers:
+            initialStructure = cls._initialize_branches(centerCell, rows, columns, rng)
+                #this contructs every possible initial branching structure (4) for each center candidate
+           
+            for structure in initialStructure:
+                result = cls._grow_tree(structure, openCell, rows, columns, rng)
+                    #this completes the initial structure of the branching tree
+
+                if result is not None:
+                    return result
+                    """
+                    There are two possible outcomes from '_grow_tree'. A complete set of open_cells is returned or
+                    None if there is no valid expansion for the initial structure.
+                    """
+
+        raise ValueError("Unable to generate a branching tree.")
+        #This value error means that it can't generate a valid terrain through all the four possible structure for each center candidates
+   
+    @classmethod
+    def _find_centers(cls, rows, columns, rng) -> list[Cell]:
+        
+        centers = []
+
+        for row in range(rows):
+            for column in range(columns):
+                
+                cell = (row, column)
+
+                neighbors = cls._get_neighbors(cell, rows, columns)
+
+                if len(neighbors) >= 3:
+                    centers.append(cell)
+
+        rng.shuffle(centers)
+        """
+        Since we traverse the terrain row by row, the centers are always appended in the same order.
+        Also, the for loop block in the '_branching_tree' iterates over the list of center candidates which
+        will always attempt (0, 1) first, regardless of the seed. Since the method returns immediately upon 
+        successful generation, later centers might never be attempted.
+
+        Basically, this rearranges the elements inside the existing list. It is not necessary however, shuffling allows the seed to influence 
+        where the branching tree originates, rather than always prioritizing the upper-left of the terrain.
+        """       
+
+        return centers
+    
+    @classmethod
+    def _initialize_branches(cls, center, rows, columns, rng) -> list[set[Cell]]:
+        # Constuct all possible initial branching structures for a given center
+
+        neighbors = cls._get_neighbors(center, rows, columns)
+
+        neighborCombinations = list(combinations(neighbors, 3))
+            #Initial branch/neighbors only need three. This line generates all possible groups of three neighbors from the available neighboring cells.
+        
+        structures = []
+        for combination in neighborCombinations:
+
+            structure = {center} #creates a set of one possible branching geometry containing the center coordinate
+            structure.update(combination) # adds the neighbor combination to the set
+            structures.append(structure) # stores the entire set into the collection of possible branching geometries
+            """
+            These three lines are responsible for constructing one complete initial 
+            branching structure and storing it in a list of possible structures.
+            """
+
+        rng.shuffle(structures)
+        """
+        Same logic with shuffling the center of the tree. This one randomizes the order in which possible initial branching geometries of a particular center are attempted.
+        Without shuffling, the algorithm would consistently prioritize the first available center and the first available branching geometry.
+        """
+
+        return structures
+
+    
+    @classmethod
+    def _find_frontier(cls, openCell, rows, columns, rng) -> list[Cell]:
+
+        frontier = []
+
+        for row in range(rows):
+            for column in range(columns):
+                
+                cell = (row, column)
+
+                if cell in openCell:
+                    continue
+
+                neighbors = cls._get_neighbors(cell, rows, columns)
+
+                openNeighborCount = 0
+                
+                for neighbor in neighbors:
+                    if neighbor in openCell:
+                        openNeighborCount += 1
+
+                if openNeighborCount == 1:
+                    frontier.append(cell)
+                    
+        rng.shuffle(frontier)
+            
+        return frontier
+        
+    @classmethod
+    def _grow_tree(cls, structure, openCell, rows, columns, rng) -> set[Cell] | None:
+        """
+        Recursively expand the branching tree and perform tree and perform backtracking when necessary
+        This either returns a completed branching tree or None if expansion is unsuccesful.
+        """
+        
+        #base case
+        if len(structure) == openCell:
+            return structure.copy()
+
+        frontier = cls._find_frontier(structure, rows, columns, rng)
+
+        for candidate in frontier:
+            
+            #Make a decision
+            structure.add(candidate)
+            
+            #Recursive case
+            result = cls._grow_tree(structure, openCell, rows, columns, rng)
+            
+            if result is not None:
+                return result
+
+            #Bactracking
+            structure.remove(candidate)
+
+        return None
+            
+    @classmethod
+    def _get_neighbors(cls, cell, rows, columns) -> list[Cell]:
+        #this calculates all valid/available orthogonal neighbors of a given coordinate
+        
+        neighbors = []
+
+        row, column = cell
+
+        for dr, dc in DIRECTIONS:
+
+            newRow = row + dr
+            newColumn = column + dc
+
+            if (0 <= newRow < rows and 0 <= newColumn < columns):
+                neighbors.append((newRow, newColumn))
+
+        return neighbors
+
+    @staticmethod
+    def _general(rows, columns, minimum, maximum, rng) -> set[Cell]:
+
+        minOpenTiles = max(minimum, 0)
+        maxOpenTiles = min(maximum, rows * columns)
+
+        if minOpenTiles > maxOpenTiles:
+            raise ValueError("Invalid number of open tiles.")
+
+        openCells = rng.randint(minOpenTiles, maxOpenTiles)
+
+        cells = set()
+        frontier = []
+        frontierSet = set()
+
+        if openCells == 0:
+            return cells
+    
+        start = (rng.randrange(rows), rng.randrange(columns))
+
+        cells.add(start)
+        current = start
+
+        while len(cells) < openCells:
+            row, column = current
+
+            for dr, dc in DIRECTIONS:
+                neighbor = (row + dr, column + dc)
+                nr, nc = neighbor
+
+                if ( 0 <= nr < rows and 0 <= nc < columns and neighbor not in cells and neighbor not in frontierSet):
+                    frontier.append(neighbor)
+                    frontierSet.add(neighbor)
+
+            index = rng.randrange(len(frontier))
+            current = frontier.pop(index)
+
+            frontierSet.remove(current)
+            cells.add(current)
+
+        return cells
+
