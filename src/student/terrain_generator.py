@@ -7,7 +7,7 @@ why Random and not random, what is the difference?
 """
 
 Cell = tuple[int, int]
-DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1))
+DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1)) #
 """
 what is Cell? 
 -> this is an alias type so that everytime the method declared that it must return a cell, it means it must return a set of unique elements specfically (row, column)
@@ -84,12 +84,12 @@ class TerrainGenerator:
             raise ValueError("Minimum open tiles exceed grid capacity.")
 
         #pick a random open cell inclusively
-        openCell = rng.randint(minimumOpen, maximumOpen)
+        ini = rng.randint(minimumOpen, maximumOpen)
 
         orientation = []
-        if columns >= openCell:
+        if columns >= ini:
             orientation.append("Horizontal")
-        if rows >= openCell:
+        if rows >= ini:
             orientation.append("Vertical")
         """
         This append orientations that are possible in the terrain grid.
@@ -105,12 +105,12 @@ class TerrainGenerator:
         """
         if final_orientation == "Horizontal":
             row = rng.randrange(rows)
-            start = rng.randrange(columns - openCell + 1) 
-            return {(row, column) for column in range(start, start + openCell)}
+            start = rng.randrange(columns - ini + 1) 
+            return {(row, column) for column in range(start, start + ini)}
         
         column = rng.randrange(columns)
-        start = rng.randrange(rows - openCell + 1) 
-        return{(row, column) for row in range(start, start + openCell)}
+        start = rng.randrange(rows - ini + 1) 
+        return{(row, column) for row in range(start, start + ini)}
 
 
     @staticmethod
@@ -129,12 +129,12 @@ class TerrainGenerator:
             raise ValueError("Insufficient grid dimensions.")
 
         #randomly pick open tile inclusively
-        openCell = rng.randint(minOpenTiles, maxOpenTiles)
+        ini = rng.randint(minOpenTiles, maxOpenTiles)
 
     
         #validating the arm length
-        minHorizontalArm = max(2, openCell - rows + 1) #
-        maxHorizontalArm = min(columns, openCell - 1) 
+        minHorizontalArm = max(2, ini - rows + 1) #
+        maxHorizontalArm = min(columns, ini - 1) 
         """
         feasable horizontal length range
         -> horizontal + Vertical - Bend Point = Open Cells
@@ -144,7 +144,7 @@ class TerrainGenerator:
         """
 
         horizontalLength = rng.randint(minHorizontalArm, maxHorizontalArm)
-        verticalLength = openCell - horizontalLength + 1 
+        verticalLength = ini - horizontalLength + 1 
 
         #randomly selects where the row and column extends, whether upward or downward and left or right.
         rowDirection = rng.choice([-1, 1])
@@ -211,28 +211,28 @@ class TerrainGenerator:
             raise ValueError("Insufficient grid dimensions.")
 
         #randomly pick open tile inclusively
-        openCell = rng.randint(minOpenTiles, maxOpenTiles)
+        ini = rng.randint(minOpenTiles, maxOpenTiles)
 
         centers = cls._find_centers(rows, columns, rng) #this is a list of center candidates for the branching tree
 
         #this for loop block iterates through the possible branching centers and their possible initial structures
         for centerCell in centers:
             initialStructure = cls._initialize_branches(centerCell, rows, columns, rng)
-                #this contructs every possible initial branching structure (4) for each center candidate
+                #this contructs every possible initial branching initialBranch (3 adjacent cell) for each center candidate
            
-            for structure in initialStructure:
-                result = cls._grow_tree(structure, openCell, rows, columns, rng)
-                    #this completes the initial structure of the branching tree
+            for initialBranch in initialStructure:
+                result = cls._grow_tree(initialBranch, ini, rows, columns, rng)
+                    #this completes the chosen initial initialBranch of the branching tree
 
                 if result is not None:
                     return result
                     """
                     There are two possible outcomes from '_grow_tree'. A complete set of open_cells is returned or
-                    None if there is no valid expansion for the initial structure.
+                    None if there is no valid expansion for the initial initialBranch.
                     """
 
         raise ValueError("Unable to generate a branching tree.")
-        #This value error means that it can't generate a valid terrain through all the four possible structure for each center candidates
+        #This value error means that it can't generate a valid terrain through all the four possible initialBranch for each center candidates
    
     @classmethod
     def _find_centers(cls, rows, columns, rng) -> list[Cell]:
@@ -274,12 +274,12 @@ class TerrainGenerator:
         structures = []
         for combination in neighborCombinations:
 
-            structure = {center} #creates a set of one possible branching geometry containing the center coordinate
-            structure.update(combination) # adds the neighbor combination to the set
-            structures.append(structure) # stores the entire set into the collection of possible branching geometries
+            initialBranch = {center} #creates a set of one possible branching geometry containing the center coordinate
+            initialBranch.update(combination) # adds the neighbor combination to the set
+            structures.append(initialBranch) # stores the entire set into the collection of possible branching geometries
             """
             These three lines are responsible for constructing one complete initial 
-            branching structure and storing it in a list of possible structures.
+            branching initialBranch and storing it in a list of possible structures.
             """
 
         rng.shuffle(structures)
@@ -292,69 +292,87 @@ class TerrainGenerator:
 
     
     @classmethod
-    def _find_frontier(cls, openCell, rows, columns, rng) -> list[Cell]:
+    def _find_frontier(cls, initialBranch: set[Cell], rows, columns, rng) -> list[Cell]:
+        """
+        This method identifies which closed cells can safely become part of the existing branching
+        tree without violating its geometric properties.
 
+        frontier -> a collection of cells that are not yet open but are eligible to become open because they are adjacent to an existing open cell.
+        """
+        
         frontier = []
 
         for row in range(rows):
             for column in range(columns):
-                
+                #explores all cell in the grid
+
                 cell = (row, column)
 
-                if cell in openCell:
+                if cell in initialBranch: #cells that are already walkable is skipped
                     continue
 
-                neighbors = cls._get_neighbors(cell, rows, columns)
+                neighbors = cls._get_neighbors(cell, rows, columns) #get the neighbors of the coordinate being examined
 
                 openNeighborCount = 0
                 
                 for neighbor in neighbors:
-                    if neighbor in openCell:
+                    if neighbor in initialBranch:
                         openNeighborCount += 1
-
+                """
+                Determines how many connections tha candidate cell would habe the existing tree if we opened it.
+                """
                 if openNeighborCount == 1:
                     frontier.append(cell)
+                """
+                This part right here is the crucial part because it protects the tree's geometric properties.
+                In graph theory, every open cell represents a vertex, and every orthogonal adjacency between open cells represents an edge.
+                If a cell with 0 or 2 and more connection either is a disconnected or cyclic path
+                """
                     
         rng.shuffle(frontier)
             
         return frontier
         
     @classmethod
-    def _grow_tree(cls, structure, openCell, rows, columns, rng) -> set[Cell] | None:
+    def _grow_tree(cls, initialBranch, openCell, rows, columns, rng) -> set[Cell] | None:
+        
         """
-        Recursively expand the branching tree and perform tree and perform backtracking when necessary
-        This either returns a completed branching tree or None if expansion is unsuccesful.
+        This method is responsible for expanding an initial branching structure 
+        until it reaches the required number of open cells while maintaining a valid tree geometry.
         """
         
         #base case
-        if len(structure) == openCell:
-            return structure.copy()
+        if len(initialBranch) == openCell:
+            return initialBranch.copy()
 
-        frontier = cls._find_frontier(structure, rows, columns, rng)
+        frontier = cls._find_frontier(initialBranch, rows, columns, rng) #-> list[Cell]
 
         for candidate in frontier:
             
             #Make a decision
-            structure.add(candidate)
+            initialBranch.add(candidate)
             
-            #Recursive case
-            result = cls._grow_tree(structure, openCell, rows, columns, rng)
+            #Recursive case -> Every recursive expansion adds one open cell. Once the target is reached, the completed structure is returned.
+            result = cls._grow_tree(initialBranch, openCell, rows, columns, rng)
             
             if result is not None:
                 return result
 
-            #Bactracking
-            structure.remove(candidate)
+            #Bactracking -> This happens if the next step would invalidate the required terrain
+            initialBranch.remove(candidate)
 
         return None
             
     @classmethod
-    def _get_neighbors(cls, cell, rows, columns) -> list[Cell]:
-        #this calculates all valid/available orthogonal neighbors of a given coordinate
+    def _get_neighbors(cls, centerCell, rows, columns) -> list[Cell]:
+        """
+        This calculates all valid/available orthogonal neighbors of a given coordinate and
+        checks whether these neighbors are within the grid.
+        """
         
         neighbors = []
 
-        row, column = cell
+        row, column = centerCell
 
         for dr, dc in DIRECTIONS:
 
@@ -368,6 +386,9 @@ class TerrainGenerator:
 
     @staticmethod
     def _general(rows, columns, minimum, maximum, rng) -> set[Cell]:
+        """
+        Returns a set of unique coordinates. It determines which coordinates should become walkable.
+        """
 
         minOpenTiles = max(minimum, 0)
         maxOpenTiles = min(maximum, rows * columns)
@@ -377,19 +398,22 @@ class TerrainGenerator:
 
         openCells = rng.randint(minOpenTiles, maxOpenTiles)
 
-        cells = set()
-        frontier = []
-        frontierSet = set()
+        cells = set() #This set contains the coordinates that are officially open.
+        frontier = [] #This list contains all potential candidates for the next open cell.
+        frontierSet = set() #It contains the same coordinates as frontier, but its purpose is to efficiently check whether a coordinate has already been discovered.
 
-        if openCells == 0:
+        if openCells == 0: #If no open cells are required, there is no reason to continue generating.
             return cells
     
-        start = (rng.randrange(rows), rng.randrange(columns))
+        start = (rng.randrange(rows), rng.randrange(columns)) #Otherwise, we randomly select a starting coordinate.
 
         cells.add(start)
         current = start
 
         while len(cells) < openCells:
+            """
+            This loop is responsible for continuously expanding the terrain until the desired number of open cells is reached.
+            """
             row, column = current
 
             for dr, dc in DIRECTIONS:
@@ -399,12 +423,15 @@ class TerrainGenerator:
                 if ( 0 <= nr < rows and 0 <= nc < columns and neighbor not in cells and neighbor not in frontierSet):
                     frontier.append(neighbor)
                     frontierSet.add(neighbor)
+                #Prevents exceeding vertical boundaries, Prevents exceeding horizontal boundaries, Prevents reopening an existing open cell, Prevents duplicate frontier candidates
 
             index = rng.randrange(len(frontier))
             current = frontier.pop(index)
+            #randomly selects a frontier cell and retrieve and remove that cell
 
             frontierSet.remove(current)
             cells.add(current)
+            #The coordinate is no longer a candidate because it has officially become an open cell.
 
         return cells
 

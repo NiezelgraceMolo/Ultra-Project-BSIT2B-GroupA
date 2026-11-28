@@ -7,7 +7,9 @@ class Character:
 
     def __init__(self, agent_id: str) -> None:
         # Validate using public canonical values and retain your own state.
-        self.__agentID = agent_id #why in every initialize of the character, it needs agent_id?
+        self.__agentID = CharacterDefinition(agent_id).agent_id#why in every initialize of the character, it needs agent_id?
+    #composition -> why do you think composition ni?
+    #why need dot operator?
 
     @property
     def agent_id(self) -> str:

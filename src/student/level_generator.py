@@ -8,9 +8,9 @@ class LevelGenerator:
     def __init__(self, terrain_generator: TerrainGeneratorContract) -> None:
         self.__terrainContract = terrain_generator
         
-        @property
-        def terrainContract(self):
-            return self.__terrainContract
+    @property
+    def terrainContract(self):
+        return self.__terrainContract
 
     def generate_level(self, specification: LevelSpecification, seed: int) -> LevelDefinition:
         # Preserve specification identities and seed; choose valid opposite endpoints.
