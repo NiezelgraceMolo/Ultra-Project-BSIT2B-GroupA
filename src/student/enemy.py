@@ -6,11 +6,12 @@ class Enemy:
     """Expose read-only identity, position, and nonnegative encounter penalty."""
 
     def __init__(self, enemy_id: str, position: Position, encounter_penalty: int) -> None:
-        self.__enemy_id =EnemyDefinition(enemy_id).enemy_id 
-        self.__position = Position(position).position
-        self.__encounter_penalty = EnemyDefinition(encounter_penalty).encounter_penalty
-    #composition -> why do you think composition ni?
-    #why need dot operator?
+        definition = EnemyDefinition(enemy_id, position, encounter_penalty)
+        
+        self.__enemy_id = definition.enemy_id 
+        self.__position = definition.position
+        self.__encounter_penalty = definition.encounter_penalty
+
     
     @property
     def enemy_id(self) -> str:
