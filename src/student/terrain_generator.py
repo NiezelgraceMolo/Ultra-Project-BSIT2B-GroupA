@@ -38,10 +38,6 @@ class TerrainGenerator:
             Terrain: The generated terrain containing walkable tiles ('.')
                 and walls ('#').
         """
-        # This workbench accepts only its documented public introductory family.
-        
-        # This workbench accepts only its documented public introductory family.
-        
         rng = Random(seed)
        
         rows, columns = specification.rows, specification.columns
@@ -55,7 +51,9 @@ class TerrainGenerator:
 
     def _generate_candidate(self, rows, columns, minimum, maximum, topology, maxAttempts, rng):
         """Select a topology and manage generation attempts."""
-        for _ in range(maxAttempts):
+
+        #repeat up to maxAttempt times
+        for _ in range(maxAttempts): 
             if topology is TerrainTopology.STRAIGHT_PATH:
                 openCells = self._straight_path(rows, columns, minimum, maximum, rng)
             elif topology is TerrainTopology.BENT_PATH:
@@ -66,9 +64,6 @@ class TerrainGenerator:
                 openCells = self._general(rows, columns, minimum, maximum, rng)
             else:
                 raise ValueError("Terrain topology can't be supported.")
-            # we applied the idea of abstraction here where accross diff topologies, they have the same requirements but differ in how they will use those requirements
-            # to create their respective geometry.
-            # on every helper method, it returns a set of coordinates indicating which cells should be walkable/open cells.
 
             if openCells is None:
                 continue
