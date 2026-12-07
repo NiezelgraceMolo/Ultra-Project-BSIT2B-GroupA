@@ -1,4 +1,13 @@
-"""TODO: select one public action from each immutable world observation."""
+"""
+Determine the agent's next action based on the current world snapshot.
+
+The controller explores possible actions using breadth-first search
+to find a safe route toward the exit while considering artifact
+rewards, enemy penalties, patrol movements, and turn restrictions.
+
+The selected route is stored as a sequence of actions, which are
+returned individually as the game progresses.
+"""
 from collections import deque
 from math import lcm
 from src.api import WorldAction, WorldActionType, WorldSnapshot
@@ -9,28 +18,74 @@ MOVES = (
     (WorldActionType.MOVE_WEST, 0, -1),
     (WorldActionType.MOVE_EAST, 0, 1),
 )
-Cell = tuple[int, int]
-SearchState = tuple[Cell, frozenset[str], frozenset[str], int]
+Cell = tuple[int, int] # Type alias representing a grid coordinate as (row, column).
+SearchState = tuple[Cell, frozenset[str], frozenset[str], int] 
 
 
 class AgentController:
-    """A new controller is constructed for each run; arrival still needs EXIT."""
+    """
+    Plan and select actions for an agent using the current world snapshot.
+
+    Retain a valid action plan across turns and recompute it when
+    the observed game conditions no longer match the expected state.
+    """
     def __init__(self) -> None:
-        self._plan = deque() #creates an empty queue for upcoming actions
+        # Store planned actions for execution across subsequent turns.
+        self._plan = deque() 
+
+        # Store the game conditions associated with the current plan.
+        # Initially, no world observation has been processed.
         self._context = None
 
     def choose_action(self, state: WorldSnapshot, agent_id: str) -> WorldAction:
-        # Return an exact WorldAction; illegal responses are rejected, not changed to WAIT.
+        """
+        Select and return the agent's next action based on the current
+        world snapshot.
+
+        Reuse the existing action plan when it remains applicable.
+        Otherwise, generate a new plan based on the observed conditions.
+
+        Args:
+            state (WorldSnapshot): The current observation of the game.
+            agent_id (str): The identity of the controlled agent.
+
+        Returns:
+            WorldAction: The next action to be executed by the game engine.
+
+        Raises:
+            RuntimeError: If no safe and legal plan to the exit is found.
+        """
         
+        # Group the game conditions that affect route planning and
+        # score evaluation for comparison across subsequent turns.
         context = (state.level, state.allowed_actions, state.max_turns,
                    state.deadline_turn, state.base_points, state.deduction_rate,
                    state.baseline_cost, state.zero_score_excess, agent_id)
+
+        # Extract the current situation to serve as the starting
+        # state if a new search is required.
         initial = self._search_state(state)
-        if self._context != context or not self._plan or self._plan[0][:2] != (state.turn, initial):
+
+        # Recalculate the plan if the game conditions have changed,
+        # the existing plan is empty, or the observed turn and search
+        # state no longer match the next planned action.
+        #
+        # Check whether the plan is empty before accessing its first
+        # entry to prevent an IndexError through short-circuit evaluation.
+        if (self._context != context 
+            or not self._plan 
+            or self._plan[0][:2] != (state.turn, initial)): 
+
+            # Generate a replacement plan from the current search state.
             self._plan = self._search(state, initial)
+
+            # Save the conditions associated with the new plan.
             self._context = context
+       
         if not self._plan:
             raise RuntimeError("No safe legal action can reach the exit from this state.")
+
+        # Remove the first planned entry and return only its WorldAction.
         return self._plan.popleft()[2]
 
     @staticmethod
@@ -39,9 +94,9 @@ class AgentController:
 
     @staticmethod
     def _patrol_period(state):
-        period = 1
+        period = 1 #The number of turns before a movement pattern repeats.
         for patrol in state.level.patrols:
-            period = lcm(period, patrol.period) #
+            period = lcm(period, patrol.period) 
         return period
 
     @classmethod
