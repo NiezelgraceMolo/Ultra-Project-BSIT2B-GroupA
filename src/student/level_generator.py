@@ -17,7 +17,7 @@ class LevelGenerator:
     @property
     def terrain_generator(self) -> TerrainGeneratorContract:
         return self.__terrain_generator
-
+    #MAP
     def generate_level(self, specification: LevelSpecification, seed: int) -> LevelDefinition:
         # Generation state is local to this call.
         rng = Random(seed)
@@ -42,7 +42,7 @@ class LevelGenerator:
                 return self._build_level(specification, seed, terrain, start, end,
                                          artifactPositions, enemyPositions, rng)
         raise GenerationFailure("LevelGenerator", "No compliant level candidate was found within the attempt budget.")
-
+    #Ang graph is a LIST na aha naka map ang OPEN TILES na pwede agian sa characters. Gigamit sa PATH METHOD kay easy to search.
     @staticmethod
     def _graph(rows):
         """Store each open cell and its orthogonal open neighbors."""
@@ -57,7 +57,7 @@ class LevelGenerator:
                 if neighbor in graph:
                     graph[(row, column)].append(neighbor)
         return graph
-
+    #CHECK if acceptable ba ang form sa map, CRITERIA: Tile connection,Route length,turn limit or entity space.
     @staticmethod
     def _check_structure(graph, specification):
         branches = 0
@@ -87,7 +87,7 @@ class LevelGenerator:
                     parents[neighbor] = current
                     queue.append(neighbor)
         return distances, parents
-
+    #Bali diri mag-provide mga ALTERNATE_PATHS from start padung end, dayun ang controller nadayun ang mamili if aha ang mas better pa na path
     @classmethod
     def _has_alternate_path(cls, graph, start, end, parents, edgeCache):
         """A route edge is avoidable if its endpoints remain connected without it."""
@@ -102,7 +102,7 @@ class LevelGenerator:
                 return True
             current = parent
         return False
-
+    #ENDPOINT PAIRS, mamili or mag determine ang START ug END
     @classmethod
     def _endpoint_pairs(cls, graph, specification, rng):
         """Yield valid pairs on demand instead of storing all possible pairs."""
@@ -129,7 +129,7 @@ class LevelGenerator:
                     if not cls._has_alternate_path(graph, start, end, parents, edgeCache):
                         continue
                 yield start, end
-
+    #Mag butang/determine aha ang ENEMIES and ARTIFACTS
     @staticmethod
     def _select_positions(graph, start, end, specification, rng):
         """Choose enemy positions first, then apply overlap rules to artifacts."""
@@ -160,6 +160,9 @@ class LevelGenerator:
             artifacts = rng.sample(artifactCells, artifactCount)
         return artifacts, enemies
 
+
+    #Finishable ba on time? like kaya banimo maka reach sa exit within the MAX_TURNS.
+    #If dili siya FInsishable mag move siya to another start and exit na MAP.
     @staticmethod
     def _can_complete(graph, start, end, enemyPositions, maxTurns):
         """Dijkstra: each move costs one turn plus engagements at its destination."""
@@ -196,7 +199,9 @@ class LevelGenerator:
             penalty = rng.randint(specification.enemy_penalty_min, specification.enemy_penalty_max)
             enemies.append(EnemyDefinition(f"enemy-{index}", Position(*cell), penalty))
         return tuple(enemies)
-
+    
+    
+    # UNDER SA BUILD_LEVEL ANG C_ARTIFACTS ug C_ENEMIES.
     @classmethod
     def _build_level(cls, specification, seed, terrain, start, end, artifactPositions, enemyPositions, rng):
         return LevelDefinition(level_id=specification.level_id, profile_id=specification.profile_id,
