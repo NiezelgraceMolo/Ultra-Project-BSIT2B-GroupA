@@ -8,6 +8,7 @@ rewards, enemy penalties, patrol movements, and turn restrictions.
 The selected route is stored as a sequence of actions, which are
 returned individually as the game progresses.
 """
+
 from collections import deque
 from math import lcm
 from src.api import WorldAction, WorldActionType, WorldSnapshot
@@ -18,42 +19,59 @@ MOVES = (
     (WorldActionType.MOVE_WEST, 0, -1),
     (WorldActionType.MOVE_EAST, 0, 1),
 )
-Cell = tuple[int, int] # Type alias representing a grid coordinate as (row, column).
+Cell = tuple[int, int] 
 SearchState = tuple[Cell, frozenset[str], frozenset[str], int] 
 
-
 class AgentController:
-    """
-    Plan and select actions for an agent using the current world snapshot.
 
-    Retain a valid action plan across turns and recompute it when
-    the observed game conditions no longer match the expected state.
-    """
     def __init__(self) -> None:
-        # Store planned actions for execution across subsequent turns.
-        self._plan = deque() 
+        """
+        Initialize the controller's action plan and planning context.
 
-        # Store the game conditions associated with the current plan.
-        # Initially, no world observation has been processed.
+        The action plan is stored in a deque containing the upcoming
+        actions that the agent intends to execute. The context stores
+        the level and gameplay conditions under which the plan was
+        generated.
+
+        This method is responsible for establishing the initial internal
+        state of the controller, allowing it to reuse an existing plan
+        across multiple turns instead of performing a new search every
+        time an action is requested.
+
+        Returns:
+            None: Initializes the instance attributes without returning
+            a value.
+        """
+        self._plan = deque() 
         self._context = None
 
     def choose_action(self, state: WorldSnapshot, agent_id: str) -> WorldAction:
         """
-        Select and return the agent's next action based on the current
-        world snapshot.
+        Determine the next action that the agent should execute based
+        on the current world snapshot.
 
-        Reuse the existing action plan when it remains applicable.
-        Otherwise, generate a new plan based on the observed conditions.
+        Construct the current gameplay context and search state, then
+        determine whether the existing action plan is still applicable.
+        Generate a new plan if the context has changed, the plan is
+        empty, or the expected state does not match the actual state.
+
+        This method serves as the main public interface of the controller
+        and is responsible for coordinating the planning process and
+        providing the game engine with one action per turn.
 
         Args:
-            state (WorldSnapshot): The current observation of the game.
-            agent_id (str): The identity of the controlled agent.
+            state (WorldSnapshot): The current immutable observation
+                of the game environment.
+            agent_id (str): The unique identifier of the agent being
+                controlled.
 
         Returns:
-            WorldAction: The next action to be executed by the game engine.
+            WorldAction: The next action removed from the front of
+                the action plan.
 
         Raises:
-            RuntimeError: If no safe and legal plan to the exit is found.
+            RuntimeError: If no safe and legal action plan leading
+                to the exit can be found.
         """
         
         # Group the game conditions that affect route planning and
