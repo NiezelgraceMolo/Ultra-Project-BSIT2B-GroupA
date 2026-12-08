@@ -10,5 +10,5 @@ class Character:
         self.__agentID = CharacterDefinition(agent_id).agent_id
 
     @property
-    def agent_id(self) -> str:
-        return self.__agentID
+    def agent_id(self) -> str:     #name tag or tig indentify.
+        return self.__agentID 

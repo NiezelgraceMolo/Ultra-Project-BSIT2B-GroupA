@@ -14,13 +14,13 @@ class Enemy:
 
     
     @property
-    def enemy_id(self) -> str:
+    def enemy_id(self) -> str:  #name tag paras enemy, if naay duha ka enemy ma identify sa enemy1 and enemy2
         return self.__enemy_id
 
     @property
-    def position(self) -> Position:
+    def position(self) -> Position: #para ma read sa game asa ang enemy sa map and asa nimo makuha ang enemy
         return self.__position
 
     @property
-    def encounter_penalty(self) -> int:
+    def encounter_penalty(self) -> int: #pila ang value sa pinalty if ma encounter sa player anf enemy
         return self.__encounter_penalty
