@@ -69,7 +69,7 @@ class AgentController:
         return self._plan.popleft()[2]
 
     @staticmethod
-    def _cell(position):
+    def _cell(position) -> tuple[int, int]:
         # Turn a position object into a plain (row, column) tuple.
         return (position.row, position.column)
 
@@ -82,9 +82,10 @@ class AgentController:
             period = lcm(period, patrol.period)
         return period
 
+    #creates the initial node of the state-space graph.
     @classmethod
-    def _search_state(cls, state):
-        # Wrap the current position, collected artifacts, defeated enemies, and
+    def _search_state(cls, state) ->SearchState:
+        # Wrap the CURRENT position, collected artifacts, defeated enemies, and
         # repeating patrol phase into a hashable tuple for search tracking.
         # Using `turn % period` keeps the cycle bounded instead of growing forever.
         return (cls._cell(state.agent_position), frozenset(state.collected_artifact_ids),
@@ -95,22 +96,30 @@ class AgentController:
         # Find every walkable floor tile ('.') and build a map of valid moves
         # to neighboring floor tiles that are allowed in this game.
         graph = {}
+
+        #establishes vertices
         for row, line in enumerate(state.terrain.terrain_rows):
             for column, symbol in enumerate(line):
                 if symbol == '.':
                     graph[(row, column)] = []
+        
         allowed = set(state.allowed_actions)
+
+        #establishes edges
         for row, column in graph:
             for actionType, dr, dc in MOVES:
                 neighbor = (row + dr, column + dc)
+                
                 if neighbor in graph and actionType in allowed:
                     graph[(row, column)].append((actionType, neighbor))
 
         # Group artifact IDs by tile location and save each artifact's point reward.
         artifacts = {}
         rewards = {}
+       
         for artifact in state.level.artifacts:
             cell = cls._cell(artifact.position)
+           
             artifacts.setdefault(cell, []).append(artifact.artifact_id)
             rewards[artifact.artifact_id] = artifact.value
 
@@ -124,10 +133,13 @@ class AgentController:
         # enemies by their fixed tile location.
         enemies = {}
         penalties = {}
+       
         for enemy in state.level.enemies:
             penalties[enemy.enemy_id] = enemy.encounter_penalty
+            
             if enemy.enemy_id not in patrolIDs:
                 enemies.setdefault(cls._cell(enemy.position), []).append(enemy.enemy_id)
+       
         return graph, artifacts, enemies, rewards, penalties, allowed
 
     @classmethod
@@ -136,23 +148,31 @@ class AgentController:
         # Caching avoids recalculating patrol positions repeatedly for the same phase.
         if phase not in cache:
             cells = set()
+           
             for patrol in state.level.patrols:
                 index = (patrol.initial_phase + phase) % patrol.period
+               
                 cells.add(cls._cell(patrol.positions[index]))
+            
             cache[phase] = cells
+        
         return cache[phase]
 
     @staticmethod
-    def _total(identities, values, cache):
+    def _total(identities, values, cache) ->int:
         # Add up reward or penalty values for a set of artifact or enemy IDs,
         # saving the sum in a cache so repeated states do not recompute it.
         if identities not in cache:
             total = 0
+            
             for identity in identities:
                 total += values[identity]
+          
             cache[identities] = total
+        
         return cache[identities]
 
+    #determines how desirable a completed route is.
     @staticmethod
     def _rank(state, actions, reward, penalty):
         # Calculate total cost (actions taken plus enemy penalties) and see how
@@ -163,12 +183,14 @@ class AgentController:
         cost = actions + penalty
         excess = max(0, cost - state.baseline_cost)
         points = 0
+       
         if cost >= state.baseline_cost and excess < state.zero_score_excess:
             points = max(0, state.base_points + reward - state.deduction_rate * excess)
+        
         return (points, -cost, -actions)
 
     @staticmethod
-    def _can_continue(state, nextTurn):
+    def _can_continue(state, nextTurn) ->bool:
         # Return True only if taking another turn stays within `max_turns` and
         # before `deadline_turn` (if a deadline exists).
         return (nextTurn < state.max_turns and
@@ -239,6 +261,7 @@ class AgentController:
 
         while pending:
             # Pop the earliest-reached state so we process turns in order.
+            
             current = pending.popleft()
             position, collected, defeated, phase = current
             turns = elapsed[current]
@@ -250,6 +273,7 @@ class AgentController:
                 reward = cls._total(collected, rewards, rewardCache)
                 penalty = cls._total(defeated, penalties, penaltyCache)
                 rank = cls._rank(state, absoluteTurn + 1, reward, penalty)
+               
                 if bestRank is None or rank > bestRank:
                     bestRank, bestState = rank, current
 
@@ -284,9 +308,11 @@ class AgentController:
         # Start at the best exit state, add the final EXIT action, and follow
         # parent pointers backward to the start, inserting earlier steps at the
         # front so the queue runs from first action to last.
+        
         plan = deque()
         plan.append((startTurn + elapsed[destination], destination, WorldAction(WorldActionType.EXIT)))
         current = destination
+        
         while parents[current] is not None:
             parent, action = parents[current]
             plan.appendleft((startTurn + elapsed[parent], parent, action))
